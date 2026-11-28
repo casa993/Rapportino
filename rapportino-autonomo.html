@@ -104,9 +104,12 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 <button id="newcl" class="p" style="width:100%;margin-bottom:10px">+ Aggiungi cliente</button>
 <div class="card" id="clform" hidden><label>Nome</label><input id="c-n"><label>Indirizzo</label><input id="c-i"><label>Telefono</label><input id="c-t" inputmode="tel">
 <label>Persone di riferimento (una per riga)</label><textarea id="c-p" rows="2"></textarea><div class="row"><button id="c-s" class="p">Salva cliente</button><button id="c-x">Annulla</button></div></div>
+<label>Mese</label>
 <div class="row"><input id="mese" type="month" aria-label="Mese"><button id="tutti" style="flex:0 0 auto;margin:4px 0 10px">Tutti i mesi</button></div>
 <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;color:inherit;font-size:1rem"><input id="solo" type="checkbox" style="width:auto;margin:0"> Solo lavori da fatturare</label>
 <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;color:inherit;font-size:1rem"><input id="solopag" type="checkbox" style="width:auto;margin:0"> Solo lavori da pagare</label>
+<label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;color:inherit;font-size:1rem"><input id="solopagati" type="checkbox" style="width:auto;margin:0"> Solo lavori pagati</label>
+<label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;color:inherit;font-size:1rem"><input id="solofatt" type="checkbox" style="width:auto;margin:0"> Solo lavori fatturati</label>
 <div class="row"><input id="cerca" placeholder="Cerca un cliente"><button id="azcerca" style="flex:0 0 auto;margin:4px 0 10px">Azzera</button></div>
 <div id="clienti"></div>
 <div id="dett"></div>
@@ -238,7 +241,7 @@ function totali(list){
 function drawReg(sel){
   const q=$('cerca').value.toLowerCase(),box=$('clienti');box.textContent='';LI={};box.hidden=false;$('dett').textContent='';
   const g={};fr().forEach(r=>{(g[r.cliente]=g[r.cliente]||[]).push(r)});
-  if(!$('mese').value&&!$('solo').checked&&!$('solopag').checked)S.clients.forEach(c=>{if(!g[c.nome])g[c.nome]=[]});
+  if(!$('mese').value&&!$('solo').checked&&!$('solopag').checked&&!$('solopagati').checked&&!$('solofatt').checked)S.clients.forEach(c=>{if(!g[c.nome])g[c.nome]=[]});
   const names=Object.keys(g).filter(n=>n.toLowerCase().includes(q)||((S.clients.find(c=>c.nome===n)||{}).persone||[]).some(p=>p.toLowerCase().includes(q))).sort();
   const card=el('div',null,'card');
   if(!names.length)card.append(el('p','Nessun rapportino ancora.','mut'));
@@ -303,9 +306,9 @@ function showCl(n,list){
       mb.onclick=()=>startEdit(r);pb.onclick=()=>makePdf(r);
       x.onclick=()=>{if(confirm('Eliminare questo rapportino?')){S.reports=S.reports.filter(z=>z.id!==r.id);delete FO[r.id];saveFo();save();drawReg(n)}};
       const tg=el('button',r.fatt?'Segna come da fatturare':'Segna come fatturato');tg.style.cssText='width:100%;margin-top:10px';
-      tg.onclick=()=>{r.fatt=!r.fatt;save();if($('solo').checked){drawReg(n);return}bd.textContent=r.fatt?'Fatturato':'Da fatturare';bd.className='badge'+(r.fatt?' ok':'');tg.textContent=r.fatt?'Segna come da fatturare':'Segna come fatturato'};
+      tg.onclick=()=>{r.fatt=!r.fatt;save();if($('solo').checked||$('solofatt').checked){drawReg(n);return}bd.textContent=r.fatt?'Fatturato':'Da fatturare';bd.className='badge'+(r.fatt?' ok':'');tg.textContent=r.fatt?'Segna come da fatturare':'Segna come fatturato'};
       const tp=el('button',r.pag?'Segna come da pagare':'Segna come pagato');tp.style.cssText='width:100%;margin-top:10px';
-      tp.onclick=()=>{r.pag=!r.pag;save();if($('solopag').checked){drawReg(n);return}bp.textContent=r.pag?'Pagato':'Da pagare';bp.className='badge'+(r.pag?' ok':'');dj.className='dot '+(r.pag?'g':'r')+' in';upd();tp.textContent=r.pag?'Segna come da pagare':'Segna come pagato'};
+      tp.onclick=()=>{r.pag=!r.pag;save();if($('solopag').checked||$('solopagati').checked){drawReg(n);return}bp.textContent=r.pag?'Pagato':'Da pagare';bp.className='badge'+(r.pag?' ok':'');dj.className='dot '+(r.pag?'g':'r')+' in';upd();tp.textContent=r.pag?'Segna come da pagare':'Segna come pagato'};
       dv.append(tg,tp);bx.append(mb,pb,x);dv.append(bx)};
     head.onclick=()=>{if(dv.hidden)det();dv.hidden=!dv.hidden;it.classList.toggle('open',!dv.hidden)};
     it.append(head,dv);c.append(it)});
@@ -313,12 +316,12 @@ function showCl(n,list){
   if(c.dx){c.dx.style.cssText='width:100%;margin-top:12px;color:#dc2626';c.append(c.dx)}
   d.append(c);d.scrollIntoView({behavior:'smooth'});
 }
-function fr(){const m=$('mese').value,s=$('solo').checked,p=$('solopag').checked;return S.reports.filter(r=>(!m||r.data.startsWith(m))&&(!s||!r.fatt)&&(!p||!r.pag))}
+function fr(){const m=$('mese').value,s=$('solo').checked,p=$('solopag').checked,pg=$('solopagati').checked,ft=$('solofatt').checked;return S.reports.filter(r=>(!m||r.data.startsWith(m))&&(!s||!r.fatt)&&(!p||!r.pag)&&(!pg||r.pag)&&(!ft||r.fatt))}
 $('cerca').oninput=()=>drawReg();
 $('azcerca').onclick=()=>{$('cerca').value='';drawReg();$('cerca').focus()};
 $('mese').onchange=()=>drawReg();
-$('solo').onchange=()=>drawReg();
-$('solopag').onchange=()=>drawReg();
+const excl=(a,b)=>{$(a).onchange=()=>{if($(a).checked)$(b).checked=false;drawReg()}};
+excl('solo','solofatt');excl('solofatt','solo');excl('solopag','solopagati');excl('solopagati','solopag');
 function names(){const ns=new Set(S.clients.map(c=>c.nome));S.reports.forEach(r=>ns.add(r.cliente));return[...ns].sort()}
 function drawSug(){
   const q=$('f-cliente').value.trim().toLowerCase(),b=$('sug');b.textContent='';
@@ -537,9 +540,9 @@ async function exportAllPdf(btn){
   const nl=h=>{if(y+h>285){doc.addPage();y=20}};
   const put=(t,sz,b)=>{doc.setFontSize(sz);doc.setFont('helvetica',b?'bold':'normal');doc.splitTextToSize(String(t),170).forEach(l=>{nl(sz*0.5);doc.text(l,20,y);y+=sz*0.5})};
   const sum=a=>a.reduce((o,r)=>{o.ore+=r.ore;o.km+=r.km;o.costo+=(r.costo||0);return o},{ore:0,km:0,costo:0});
-  const m=$('mese').value,s=$('solo').checked,p=$('solopag').checked,tot=sum(L);
+  const m=$('mese').value,s=$('solo').checked,p=$('solopag').checked,pg=$('solopagati').checked,ft=$('solofatt').checked,tot=sum(L);
   put('Registro lavori',18,1);y+=2;
-  put('Periodo: '+(m?m.slice(5)+'/'+m.slice(0,4):'tutti i mesi')+(s?' - solo da fatturare':'')+(p?' - solo da pagare':''),11);
+  put('Periodo: '+(m?m.slice(5)+'/'+m.slice(0,4):'tutti i mesi')+(s?' - solo da fatturare':'')+(p?' - solo da pagare':'')+(pg?' - solo pagati':'')+(ft?' - solo fatturati':''),11);
   put('Lavori: '+L.length+'   Ore: '+fmt(tot.ore)+'   Km: '+fmt(tot.km)+'   Materiali EUR: '+fmt(tot.costo),11,1);
   const g={};L.forEach(r=>{(g[r.cliente]=g[r.cliente]||[]).push(r)});
   Object.keys(g).sort().forEach(n=>{
