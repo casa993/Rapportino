@@ -131,15 +131,17 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 <button id="np" class="p" style="width:100%;margin-bottom:14px">+ Nuovo preventivo</button>
 <div class="card" id="pform" hidden>
 <h2 id="ptit">Nuovo preventivo</h2>
-<label>Cliente</label><input id="p-cl" list="p-names" autocomplete="off" placeholder="Es. Signora Maria"><datalist id="p-names"></datalist>
+<label>Cliente</label><input id="p-cl" autocomplete="off" placeholder="Es. Signora Maria"><div id="p-sug" class="card" hidden style="padding:4px;margin:-6px 0 10px"></div>
 <label>Indirizzo</label><input id="p-ind">
 <div class="row"><div><label>Data</label><input id="p-data" type="date"></div><div><label>Valido (giorni)</label><input id="p-val" inputmode="numeric" value="30"></div></div>
 <label>Voci del preventivo</label>
+<button id="p-dett" class="mic" hidden style="width:100%;margin:6px 0 12px">🎤 Detta il lavoro</button>
 <div id="p-voci" style="margin-top:6px"></div>
 <button id="p-addv" style="width:100%;margin-bottom:14px">+ Aggiungi voce</button>
 <label>IVA %</label><input id="p-iva" inputmode="decimal" value="22">
 <div id="p-tot" style="background:var(--tint);border-radius:16px;padding:14px;margin-bottom:14px"></div>
 <label>Note (facoltative)</label><textarea id="p-note" rows="2"></textarea>
+<button id="p-mic" class="mic" hidden style="width:100%;margin:-4px 0 14px">🎤 Detta le note</button>
 <button id="p-save" class="p" style="width:100%">Salva preventivo</button>
 <button id="p-annulla" style="width:100%;margin-top:8px">Annulla</button>
 </div>
@@ -564,25 +566,28 @@ $('pdfall').onclick=()=>exportAllPdf($('pdfall'));
 /* preventivi */
 const eur=n=>fmt(n)+' \u20ac';
 const ST={attesa:'In attesa',ok:'Accettato',no:'Rifiutato'};
-let pEdit=null,pRows=[{d:'',q:'1',p:''}];
+let pEdit=null,DI=[],pRows=[{d:'',q:'1',p:''}];
 function pTot(){const imp=pRows.reduce((a,r)=>a+num(r.q)*num(r.p),0),aliq=num($('p-iva').value),iva=imp*aliq/100;return{imp,aliq,iva,tot:imp+iva}}
 function showTot(){const t=pTot(),b=$('p-tot');b.textContent='';
   b.append(el('div','Imponibile: '+eur(t.imp)),el('div','IVA '+fmt(t.aliq)+'%: '+eur(t.iva)));
   const tt=el('div','Totale: '+eur(t.tot));tt.style.cssText='font-weight:800;font-size:1.3rem;margin-top:4px';b.append(tt)}
 function drawRows(){
-  const box=$('p-voci');box.textContent='';
+  const box=$('p-voci');box.textContent='';DI=[];
   pRows.forEach((r,i)=>{
     const w=el('div');w.style.cssText='border:1.5px solid var(--bd);border-radius:14px;padding:10px;margin-bottom:10px';
-    const d=document.createElement('input');d.placeholder='Descrizione (es. Verniciatura salotto)';d.value=r.d;d.style.margin='0 0 8px';d.oninput=()=>{r.d=d.value};
+    const d=document.createElement('input');d.placeholder='Descrizione (es. Verniciatura salotto)';d.value=r.d;d.style.margin='0';d.oninput=()=>{r.d=d.value};DI[i]=d;
     const row=el('div',null,'row');
     const q=document.createElement('input');q.placeholder='Quantit\u00e0';q.inputMode='decimal';q.value=r.q;q.style.margin='0';q.oninput=()=>{r.q=q.value;showTot()};
     const p=document.createElement('input');p.placeholder='Prezzo \u20ac';p.inputMode='decimal';p.value=r.p;p.style.margin='0';p.oninput=()=>{r.p=p.value;showTot()};
     const x=el('button','\u2715');x.style.cssText='flex:0 0 auto;padding:0 16px';
     x.onclick=()=>{pRows.splice(i,1);if(!pRows.length)pRows.push({d:'',q:'1',p:''});drawRows()};
-    row.append(q,p,x);w.append(d,row);box.append(w)});
+    row.append(q,p,x);
+    const dr=el('div',null,'row');dr.style.marginBottom='8px';dr.append(d);
+    if(SRok()){const mb=el('button','🎤','mic');mb.style.cssText='flex:0 0 auto;padding:0 18px';mb.onclick=()=>dictateInto(d,mb,v=>{r.d=v});dr.append(mb)}
+    w.append(dr,row);box.append(w)});
   showTot();
 }
-function fillNames(){const dl=$('p-names');dl.textContent='';names().forEach(n=>{const o=document.createElement('option');o.value=n;dl.append(o)})}
+function fillNames(){}
 function nextNum(y){let m=0;S.quotes.forEach(z=>{const mm=String(z.num).match(/^P-(\d{4})-(\d+)$/);if(mm&&mm[1]===String(y))m=Math.max(m,+mm[2])});return 'P-'+y+'-'+String(m+1).padStart(3,'0')}
 function openForm(q){
   pEdit=q?q.id:null;
@@ -676,6 +681,49 @@ async function quotePdf(q){
 let LI={};
 function payState(n){const all=S.reports.filter(r=>r.cliente===n),u=all.filter(r=>!r.pag).length;return{all:all.length,u,cls:!all.length?'n':(u?'r':'g')}}
 function mkDot(cls,inl){return el('span',null,'dot '+cls+(inl?' in':''))}
+
+/* dettatura e suggerimenti clienti nei preventivi */
+function SRok(){return !!(window.SpeechRecognition||window.webkitSpeechRecognition)}
+let SRinst=null;
+function dictateInto(inp,btn,onText){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return;
+  if(SRinst){try{SRinst.stop()}catch(e){}return}
+  const rec=new SR(),lab=btn.textContent,short=lab.length<4;
+  SRinst=rec;rec.lang='it-IT';rec.interimResults=false;rec.continuous=true;
+  const base=inp.value.trim();
+  rec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';inp.value=(base+' '+t).trim();onText(inp.value)};
+  rec.onend=()=>{SRinst=null;btn.classList.remove('rec');btn.textContent=lab};
+  rec.onerror=()=>{};
+  try{rec.start();btn.classList.add('rec');btn.textContent=short?'\u23f9':'\u23f9 Stop'}catch(e){SRinst=null}
+}
+if(SRok()){const pm=$('p-mic');pm.hidden=false;pm.onclick=()=>dictateInto($('p-note'),pm,()=>{})}
+if(SRok()){const pd=$('p-dett');pd.hidden=false;pd.onclick=()=>{
+  if(SRinst){try{SRinst.stop()}catch(e){}return}
+  const last=pRows[pRows.length-1];
+  if(last.d.trim()||num(last.p))pRows.push({d:'',q:'1',p:''});
+  drawRows();
+  const r=pRows[pRows.length-1],d=DI[pRows.length-1];
+  d.scrollIntoView({block:'center',behavior:'smooth'});
+  dictateInto(d,pd,v=>{r.d=v});
+}}
+(function(){
+  const inp=$('p-cl'),box=$('p-sug');
+  const draw=()=>{const q=inp.value.trim().toLowerCase();box.textContent='';
+    if(!q){box.hidden=true;return}
+    const all=names().filter(n=>n.toLowerCase().includes(q)&&n.toLowerCase()!==q);
+    const m=all.filter(n=>n.toLowerCase().startsWith(q)).concat(all.filter(n=>!n.toLowerCase().startsWith(q))).slice(0,6);
+    if(!m.length){box.hidden=true;return}
+    m.forEach(n=>{const x=el('button',n);x.style.cssText='width:100%;text-align:left;border:0;background:transparent';
+      x.onmousedown=e=>e.preventDefault();
+      x.onclick=()=>{inp.value=n;const c=S.clients.find(z=>z.nome===n);
+        if(c&&c.ind)$('p-ind').value=c.ind;
+        else{const r=S.reports.find(z=>z.cliente===n&&z.ind);if(r&&!$('p-ind').value)$('p-ind').value=r.ind}
+        box.hidden=true;$('p-ind').focus()};
+      box.append(x)});
+    box.hidden=false};
+  inp.oninput=draw;inp.onfocus=draw;inp.onblur=()=>setTimeout(()=>{box.hidden=true},200);
+})();
 
 /* da fare */
 function drawTodos(){
