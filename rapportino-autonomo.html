@@ -135,13 +135,11 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 <label>Indirizzo</label><input id="p-ind">
 <div class="row"><div><label>Data</label><input id="p-data" type="date"></div><div><label>Valido (giorni)</label><input id="p-val" inputmode="numeric" value="30"></div></div>
 <label>Voci del preventivo</label>
-<button id="p-dett" class="mic" hidden style="width:100%;margin:6px 0 12px">🎤 Detta il lavoro</button>
 <div id="p-voci" style="margin-top:6px"></div>
 <button id="p-addv" style="width:100%;margin-bottom:14px">+ Aggiungi voce</button>
 <label>IVA %</label><input id="p-iva" inputmode="decimal" value="22">
 <div id="p-tot" style="background:var(--tint);border-radius:16px;padding:14px;margin-bottom:14px"></div>
 <label>Note (facoltative)</label><textarea id="p-note" rows="2"></textarea>
-<button id="p-mic" class="mic" hidden style="width:100%;margin:-4px 0 14px">🎤 Detta le note</button>
 <button id="p-save" class="p" style="width:100%">Salva preventivo</button>
 <button id="p-annulla" style="width:100%;margin-top:8px">Annulla</button>
 </div>
@@ -162,6 +160,7 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 <div class="card" id="todos"></div>
 </section>
 
+<p class="mut" id="ver" style="text-align:center;margin:24px 0 0">Versione 29 nov 2026 · e</p>
 </main>
 
 <script>
@@ -220,7 +219,7 @@ $('salva').onclick=()=>{
       const base=$('f-lavoro').value.trim();
       rec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';$('f-lavoro').value=(base+' '+t).trim()};
       rec.onend=rst;
-      rec.onerror=e=>{rst();const c=e&&e.error;if(c==='not-allowed'||c==='service-not-allowed')alert(MICERR);else if(c&&c!=='no-speech'&&c!=='aborted')alert('Dettatura non riuscita ('+c+').')};
+      rec.onerror=e=>{rst();const c=e&&e.error;if(c==='no-speech'||c==='aborted')return;fallbackKb($('f-lavoro'))};
       on=true;$('mic').classList.add('rec');$('mic').textContent='⏹ Stop';try{rec.start()}catch(e){rst()}
     };
   }
@@ -584,7 +583,6 @@ function drawRows(){
     x.onclick=()=>{pRows.splice(i,1);if(!pRows.length)pRows.push({d:'',q:'1',p:''});drawRows()};
     row.append(q,p,x);
     const dr=el('div',null,'row');dr.style.marginBottom='8px';dr.append(d);
-    if(SRok()){const mb=el('button','🎤','mic');mb.style.cssText='flex:0 0 auto;padding:0 18px';mb.onclick=()=>dictateInto(d,mb,v=>{r.d=v});dr.append(mb)}
     w.append(dr,row);box.append(w)});
   showTot();
 }
@@ -685,37 +683,36 @@ function mkDot(cls,inl){return el('span',null,'dot '+cls+(inl?' in':''))}
 
 /* dettatura e suggerimenti clienti nei preventivi */
 function SRok(){return !!(window.SpeechRecognition||window.webkitSpeechRecognition)}
-let SRinst=null,SRclean=null;
-function stopDict(){try{if(SRinst)SRinst.stop()}catch(e){}setTimeout(()=>{if(SRclean)SRclean()},400)}
-const MICERR='Microfono non consentito. Attiva il microfono per questo sito nelle impostazioni del telefono e verifica che la dettatura della tastiera sia attiva, poi riprova.';
+let SRinst=null,SRclean=null,SRst=null,SRinp=null;
+const KBHINT='La dettatura dell\u2019app non parte. Usa il microfono della tastiera: tocca il campo e poi il simbolo del microfono, in basso a destra sulla tastiera.';
+function tip(msg){
+  const old=document.getElementById('tip');if(old&&old.remove)old.remove();
+  const t=el('div',msg);t.id='tip';
+  t.style.cssText='position:fixed;left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom,0px));background:var(--card);border:2px solid var(--ac);border-radius:16px;padding:14px;z-index:40;box-shadow:var(--sh);font-weight:600';
+  t.onclick=()=>t.remove();document.body.append(t);setTimeout(()=>{if(t.parentNode)t.remove()},9000);
+}
+function fallbackKb(inp){try{inp.focus()}catch(e){}tip(KBHINT)}
+function stopDict(){
+  const nostart=SRst&&!SRst.started,inp=SRinp;
+  try{if(SRinst)SRinst.stop()}catch(e){}
+  setTimeout(()=>{if(SRclean)SRclean();if(nostart)fallbackKb(inp)},400);
+}
 function dictateInto(inp,btn,onText){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR)return;
+  if(!SR){fallbackKb(inp);return}
   if(SRinst){stopDict();return}
-  const rec=new SR(),lab=btn.textContent,short=lab.length<4;
-  let started=false;
+  const rec=new SR(),lab=btn.textContent,short=lab.length<4,st={started:false};
   const cleanup=()=>{if(SRinst===rec){SRinst=null;SRclean=null}btn.classList.remove('rec');btn.textContent=lab};
-  SRinst=rec;SRclean=cleanup;rec.lang='it-IT';rec.interimResults=false;rec.continuous=true;
+  SRinst=rec;SRclean=cleanup;SRst=st;SRinp=inp;rec.lang='it-IT';rec.interimResults=false;rec.continuous=true;
   const base=inp.value.trim();
-  rec.onstart=()=>{started=true};
-  rec.onresult=e=>{started=true;let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';inp.value=(base+' '+t).trim();onText(inp.value)};
+  rec.onstart=()=>{st.started=true};
+  rec.onresult=e=>{st.started=true;let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';inp.value=(base+' '+t).trim();onText(inp.value)};
   rec.onend=cleanup;
-  rec.onerror=e=>{cleanup();const c=e&&e.error;
-    if(c==='not-allowed'||c==='service-not-allowed')alert(MICERR);
-    else if(c&&c!=='no-speech'&&c!=='aborted')alert('Dettatura non riuscita ('+c+').')};
-  btn.classList.add('rec');btn.textContent=short?'\u23f9':'\u23f9 Stop';try{rec.start()}catch(e){cleanup()}
-  setTimeout(()=>{if(SRinst===rec&&!started){try{rec.abort()}catch(e){}cleanup()}},20000);
+  rec.onerror=e=>{cleanup();const c=e&&e.error;if(c==='no-speech'||c==='aborted')return;fallbackKb(inp)};
+  btn.classList.add('rec');btn.textContent=short?'\u23f9':'\u23f9 Stop';
+  try{rec.start()}catch(e){cleanup();fallbackKb(inp)}
+  setTimeout(()=>{if(SRinst===rec&&!st.started){try{rec.abort()}catch(e){}cleanup();fallbackKb(inp)}},12000);
 }
-if(SRok()){const pm=$('p-mic');pm.hidden=false;pm.onclick=()=>dictateInto($('p-note'),pm,()=>{})}
-if(SRok()){const pd=$('p-dett');pd.hidden=false;pd.onclick=()=>{
-  if(SRinst){stopDict();return}
-  const last=pRows[pRows.length-1];
-  if(last.d.trim()||num(last.p))pRows.push({d:'',q:'1',p:''});
-  drawRows();
-  const r=pRows[pRows.length-1],d=DI[pRows.length-1];
-  d.scrollIntoView({block:'center',behavior:'smooth'});
-  dictateInto(d,pd,v=>{r.d=v});
-}}
 (function(){
   const inp=$('p-cl'),box=$('p-sug');
   const draw=()=>{const q=inp.value.trim().toLowerCase();box.textContent='';
