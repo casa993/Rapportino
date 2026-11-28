@@ -213,14 +213,15 @@ $('salva').onclick=()=>{
   if(SR){
     $('mic').hidden=false;
     let rec=null,on=false;const LAB='🎤 Detta il lavoro';
+    const rst=()=>{on=false;$('mic').classList.remove('rec');$('mic').textContent=LAB};
     $('mic').onclick=()=>{
-      if(on){if(rec)rec.stop();return}
+      if(on){try{rec.stop()}catch(e){}setTimeout(()=>{if(on)rst()},400);return}
       rec=new SR();rec.lang='it-IT';rec.interimResults=false;rec.continuous=true;
       const base=$('f-lavoro').value.trim();
       rec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';$('f-lavoro').value=(base+' '+t).trim()};
-      rec.onend=()=>{on=false;$('mic').classList.remove('rec');$('mic').textContent=LAB};
-      rec.onerror=()=>{};
-      try{rec.start();on=true;$('mic').classList.add('rec');$('mic').textContent='⏹ Stop'}catch(e){}
+      rec.onend=rst;
+      rec.onerror=e=>{rst();const c=e&&e.error;if(c==='not-allowed'||c==='service-not-allowed')alert(MICERR);else if(c&&c!=='no-speech'&&c!=='aborted')alert('Dettatura non riuscita ('+c+').')};
+      on=true;$('mic').classList.add('rec');$('mic').textContent='⏹ Stop';try{rec.start()}catch(e){rst()}
     };
   }
   window._d={save:async({filename,data})=>{
@@ -684,22 +685,30 @@ function mkDot(cls,inl){return el('span',null,'dot '+cls+(inl?' in':''))}
 
 /* dettatura e suggerimenti clienti nei preventivi */
 function SRok(){return !!(window.SpeechRecognition||window.webkitSpeechRecognition)}
-let SRinst=null;
+let SRinst=null,SRclean=null;
+function stopDict(){try{if(SRinst)SRinst.stop()}catch(e){}setTimeout(()=>{if(SRclean)SRclean()},400)}
+const MICERR='Microfono non consentito. Attiva il microfono per questo sito nelle impostazioni del telefono e verifica che la dettatura della tastiera sia attiva, poi riprova.';
 function dictateInto(inp,btn,onText){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR)return;
-  if(SRinst){try{SRinst.stop()}catch(e){}return}
+  if(SRinst){stopDict();return}
   const rec=new SR(),lab=btn.textContent,short=lab.length<4;
-  SRinst=rec;rec.lang='it-IT';rec.interimResults=false;rec.continuous=true;
+  let started=false;
+  const cleanup=()=>{if(SRinst===rec){SRinst=null;SRclean=null}btn.classList.remove('rec');btn.textContent=lab};
+  SRinst=rec;SRclean=cleanup;rec.lang='it-IT';rec.interimResults=false;rec.continuous=true;
   const base=inp.value.trim();
-  rec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';inp.value=(base+' '+t).trim();onText(inp.value)};
-  rec.onend=()=>{SRinst=null;btn.classList.remove('rec');btn.textContent=lab};
-  rec.onerror=()=>{};
-  try{rec.start();btn.classList.add('rec');btn.textContent=short?'\u23f9':'\u23f9 Stop'}catch(e){SRinst=null}
+  rec.onstart=()=>{started=true};
+  rec.onresult=e=>{started=true;let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';inp.value=(base+' '+t).trim();onText(inp.value)};
+  rec.onend=cleanup;
+  rec.onerror=e=>{cleanup();const c=e&&e.error;
+    if(c==='not-allowed'||c==='service-not-allowed')alert(MICERR);
+    else if(c&&c!=='no-speech'&&c!=='aborted')alert('Dettatura non riuscita ('+c+').')};
+  btn.classList.add('rec');btn.textContent=short?'\u23f9':'\u23f9 Stop';try{rec.start()}catch(e){cleanup()}
+  setTimeout(()=>{if(SRinst===rec&&!started){try{rec.abort()}catch(e){}cleanup()}},20000);
 }
 if(SRok()){const pm=$('p-mic');pm.hidden=false;pm.onclick=()=>dictateInto($('p-note'),pm,()=>{})}
 if(SRok()){const pd=$('p-dett');pd.hidden=false;pd.onclick=()=>{
-  if(SRinst){try{SRinst.stop()}catch(e){}return}
+  if(SRinst){stopDict();return}
   const last=pRows[pRows.length-1];
   if(last.d.trim()||num(last.p))pRows.push({d:'',q:'1',p:''});
   drawRows();
