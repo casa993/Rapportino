@@ -60,6 +60,7 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 .dot.r{background:#dc2626;box-shadow:0 0 0 4px rgba(220,38,38,.18)}
 .dot.n{background:var(--bd)}
 .dot.in{width:12px;height:12px;flex:0 0 12px;margin-right:8px;vertical-align:middle;box-shadow:none}
+.kv span+span{white-space:pre-line}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -87,6 +88,8 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 <label>Indirizzo</label><input id="f-ind">
 <label>Lavoro svolto</label><textarea id="f-lavoro" rows="2"></textarea>
 <button id="mic" class="mic" hidden style="width:100%;margin:-4px 0 14px">🎤 Detta il lavoro</button>
+<div id="lav-extra"></div>
+<button id="lav-add" style="width:100%;margin:-4px 0 14px">+ Aggiungi un altro lavoro</button>
 <div class="row"><div><label>Ore</label><input id="f-ore" inputmode="decimal"></div><div><label>Km</label><input id="f-km" inputmode="decimal"></div></div>
 <label>Materiali (uno per riga, es. «3 raccordi»)</label><textarea id="f-mat" rows="3"></textarea>
 <label>Costo materiali (€)</label><input id="f-costo" inputmode="decimal" placeholder="Es. 35,50">
@@ -160,7 +163,7 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 <div class="card" id="todos"></div>
 </section>
 
-<p class="mut" id="ver" style="text-align:center;margin:24px 0 0">Versione 29 nov 2026 · e</p>
+<p class="mut" id="ver" style="text-align:center;margin:24px 0 0">Versione 29 nov 2026 · f</p>
 </main>
 
 <script>
@@ -192,7 +195,7 @@ $('f-data').value=today();
 $('salva').onclick=()=>{
   const c=$('f-cliente').value.trim();
   if(!c){alert('Scrivi il nome del cliente.');return}
-  const rep={id:editId||uid(),data:$('f-data').value||today(),cliente:c,ind:$('f-ind').value.trim(),lavoro:$('f-lavoro').value.trim(),
+  const rep={id:editId||uid(),data:$('f-data').value||today(),cliente:c,ind:$('f-ind').value.trim(),lavoro:lavoroValue(),
     ore:num($('f-ore').value),km:num($('f-km').value),mat:lines($('f-mat').value),costo:num($('f-costo').value),pers:($('f-pers').value&&$('f-pers').value!=='__new')?$('f-pers').value:'',prob:$('f-prob').value.trim()};
   const ix=editId?S.reports.findIndex(z=>z.id===editId):-1;
   if(ix>=0)S.reports[ix]=rep;else S.reports.unshift(rep);
@@ -273,7 +276,7 @@ function showCl(n,list){
   fb.onclick=async()=>{
     if(!list.length){fb.textContent='Nessun lavoro da riepilogare';return}
     const ds=list.map(r=>r.data).sort(),f=x=>x.split('-').reverse().join('/');
-    const txt=['Cliente: '+n,'Periodo: dal '+f(ds[0])+' al '+f(ds[ds.length-1]),'Uscite: '+t.u,'Ore totali: '+fmt(t.ore),'Km totali: '+fmt(t.km)].concat(t.costo?['Costo materiali: '+fmt(t.costo)+' euro']:[],['','Materiali:'],t.mat.map(m=>'- '+fmt(m.q)+' × '+m.n),['','Lavori:'],list.slice().sort((a,b)=>a.data<b.data?-1:1).map(r=>'- '+f(r.data)+': '+(r.lavoro||'—')+' ('+fmt(r.ore)+' h)')).join('\n');
+    const txt=['Cliente: '+n,'Periodo: dal '+f(ds[0])+' al '+f(ds[ds.length-1]),'Uscite: '+t.u,'Ore totali: '+fmt(t.ore),'Km totali: '+fmt(t.km)].concat(t.costo?['Costo materiali: '+fmt(t.costo)+' euro']:[],['','Materiali:'],t.mat.map(m=>'- '+fmt(m.q)+' × '+m.n),['','Lavori:'],list.slice().sort((a,b)=>a.data<b.data?-1:1).map(r=>'- '+f(r.data)+': '+String(r.lavoro||'—').replace(/\n/g,' · ')+' ('+fmt(r.ore)+' h)')).join('\n');
     try{await navigator.clipboard.writeText(txt);fb.textContent='Copiato ✓'}catch(e){prompt('Copia il riepilogo:',txt)}
   };
   c.append(fb);
@@ -295,7 +298,7 @@ function showCl(n,list){
     const dj=mkDot(r.pag?'g':'r',true);const tt=el('div');tt.append(dj,el('b',f(r.data)+(r.ore?' · '+fmt(r.ore)+' h':'')));
     const bd=el('span',r.fatt?'Fatturato':'Da fatturare','badge'+(r.fatt?' ok':''));
     const bp=el('span',r.pag?'Pagato':'Da pagare','badge'+(r.pag?' ok':''));tt.append(bd,bp);
-    l.append(tt,el('div',(r.pers?r.pers+' · ':'')+(r.lavoro||'—'),'mut one'));
+    l.append(tt,el('div',(r.pers?r.pers+' · ':'')+String(r.lavoro||'—').replace(/\n/g,' · '),'mut one'));
     if(r.mat.length)l.append(el('div',r.mat.join(', '),'mut one'));
     head.append(l,el('span','›','chev'));
     const dv=el('div',null,'jobd');dv.hidden=true;
@@ -355,7 +358,7 @@ $('tutti').onclick=()=>{$('mese').value='';drawReg()};
 $('csv').onclick=async()=>{
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
   const rows=[['Data','Cliente','Persona','Indirizzo','Lavoro','Ore','Km','Materiali','Costo materiali','Problemi','Fatturato','Pagato']].concat(
-    fr().map(r=>[r.data,r.cliente,r.pers||'',r.ind,r.lavoro,fmt(r.ore),fmt(r.km),r.mat.join(' | '),fmt(r.costo||0),r.prob,r.fatt?'Sì':'No',r.pag?'Sì':'No']));
+    fr().map(r=>[r.data,r.cliente,r.pers||'',r.ind,String(r.lavoro||'').replace(/\n/g,' | '),fmt(r.ore),fmt(r.km),r.mat.join(' | '),fmt(r.costo||0),r.prob,r.fatt?'Sì':'No',r.pag?'Sì':'No']));
   const data='\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n');
   try{if(!window._d)throw 0;await window._d.save({filename:'rapportini.csv',data})}
   catch(e){try{await navigator.clipboard.writeText(data);alert('Download non disponibile: ho copiato i dati, incollali in Excel.')}catch(_){alert('Esportazione non disponibile qui.')}}
@@ -377,11 +380,11 @@ function phInfo(){const n=editId&&FO[editId]?FO[editId].length:0;$('rmfoto').hid
   $('anteprime').textContent=[n?n+(n===1?' foto già salvata':' foto già salvate'):'',pend.length?pend.length+(pend.length===1?' nuova foto':' nuove foto'):''].filter(Boolean).join(' · ')}
 function startEdit(r){
   editId=r.id;pend=[];
-  $('f-data').value=r.data;$('f-cliente').value=r.cliente;$('f-ind').value=r.ind||'';$('f-lavoro').value=r.lavoro||'';
+  $('f-data').value=r.data;$('f-cliente').value=r.cliente;$('f-ind').value=r.ind||'';setLavoro(r.lavoro);
   $('f-ore').value=r.ore?fmt(r.ore):'';$('f-km').value=r.km?fmt(r.km):'';$('f-mat').value=r.mat.join('\n');$('f-prob').value=r.prob||'';$('f-costo').value=r.costo?fmt(r.costo):'';$('f-todo').value='';
   $('salva').textContent='Salva modifiche';$('annulla').hidden=false;$('sug').hidden=true;$('nota').textContent='Stai modificando un rapportino.';
   phInfo();drawPers(r.pers||'');document.querySelector('#nav button[data-t="nuovo"]').click();window.scrollTo(0,0)}
-function endEdit(){editId=null;pend=[];$('f-costo').value='';try{drawPers('')}catch(e){}$('salva').textContent='Salva rapportino';$('annulla').hidden=true;$('rmfoto').hidden=true}
+function endEdit(){editId=null;pend=[];LX=[];$('lav-extra').textContent='';$('f-costo').value='';try{drawPers('')}catch(e){}$('salva').textContent='Salva rapportino';$('annulla').hidden=true;$('rmfoto').hidden=true}
 $('annulla').onclick=()=>{endEdit();['voce','f-cliente','f-ind','f-lavoro','f-ore','f-km','f-mat','f-prob','f-todo'].forEach(i=>$(i).value='');$('f-data').value=today();drawPers('');$('anteprime').textContent='';$('nota').textContent='';
   document.querySelector('#nav button[data-t="registro"]').click()};
 $('rmfoto').onclick=()=>{if(editId&&confirm('Togliere le foto salvate di questo rapportino?')){delete FO[editId];saveFo();phInfo()}};
@@ -460,7 +463,7 @@ async function exportCliente(n,kind,btn,chk){
     const q=v=>'"'+String(v).replace(/"/g,'""')+'"',row=a=>a.map(q).join(';'),t=o=>[o.u,fmt(o.ore),fmt(o.km),fmt(o.costo)];
     const L=[row(['Cliente',n])];
     if(sel('elenco')){L.push('',row(['ELENCO LAVORI']),row(['Data','Persona','Lavoro','Ore','Km','Materiali','Costo materiali','Fatturato','Pagato']));
-      D.L.forEach(r=>L.push(row([f(r.data),r.pers||'',r.lavoro,fmt(r.ore),fmt(r.km),r.mat.join(' | '),fmt(r.costo||0),r.fatt?'Sì':'No',r.pag?'Sì':'No'])))}
+      D.L.forEach(r=>L.push(row([f(r.data),r.pers||'',String(r.lavoro||'').replace(/\n/g,' | '),fmt(r.ore),fmt(r.km),r.mat.join(' | '),fmt(r.costo||0),r.fatt?'Sì':'No',r.pag?'Sì':'No'])))}
     [['anni','TOTALI PER ANNO',D.anni,labA],['mesi','TOTALI PER MESE',D.mesi,labM],['sett','TOTALI PER SETTIMANA',D.sett,labS]].filter(s=>sel(s[0])).forEach(([,tit,arr,lab])=>{
       L.push('',row([tit]),row(['Periodo','Uscite','Ore','Km','Costo materiali']));arr.forEach(([k,o])=>L.push(row([lab(k),...t(o)])))});
     if(sel('tot'))L.push('',row(['TOTALE GENERALE','Uscite','Ore','Km','Costo materiali']),row(['',...t(D.tot)]));
@@ -477,7 +480,7 @@ async function exportCliente(n,kind,btn,chk){
     if(sel('tot'))tab('Totale generale',[['Totale',D.tot]],k=>k);
     if(sel('anni'))tab('Totali per anno',D.anni,labA);if(sel('mesi'))tab('Totali per mese',D.mesi,labM);if(sel('sett'))tab('Totali per settimana',D.sett,labS);
     if(sel('elenco')){y+=5;nl(20);put('Elenco lavori',12,1);
-      D.L.forEach(r=>put(f(r.data)+(r.pers?' - '+r.pers:'')+' - '+fmt(r.ore)+' h - '+(r.lavoro||'-'),10))}
+      D.L.forEach(r=>put(f(r.data)+(r.pers?' - '+r.pers:'')+' - '+fmt(r.ore)+' h - '+String(r.lavoro||'-').replace(/\n/g,' / '),10))}
     file=doc.output('blob');name='estratto-'+slug+'.pdf';
   }
   try{if(!window._d)throw 0;await window._d.save({filename:name,data:file});say('Scaricato ✓')}
@@ -730,6 +733,19 @@ function dictateInto(inp,btn,onText){
     box.hidden=false};
   inp.oninput=draw;inp.onfocus=draw;inp.onblur=()=>setTimeout(()=>{box.hidden=true},200);
 })();
+
+/* più voci di lavoro svolto */
+let LX=[];
+function addLavoro(txt){
+  const w=el('div');w.style.cssText='display:flex;gap:8px;align-items:flex-start;margin-bottom:10px';
+  const t=document.createElement('textarea');t.rows=2;t.placeholder='Altro lavoro svolto';t.value=txt||'';t.style.margin='0';
+  const x=el('button','\u2715');x.style.cssText='flex:0 0 auto;padding:0 16px;min-height:56px';
+  x.onclick=()=>{LX=LX.filter(o=>o.t!==t);w.remove()};
+  w.append(t,x);$('lav-extra').append(w);LX.push({t,w});return t;
+}
+function lavoroValue(){return [$('f-lavoro').value].concat(LX.map(o=>o.t.value)).map(v=>v.trim()).filter(Boolean).join('\n')}
+function setLavoro(str){const parts=String(str||'').split('\n');$('f-lavoro').value=parts[0]||'';LX=[];$('lav-extra').textContent='';parts.slice(1).forEach(p=>addLavoro(p))}
+$('lav-add').onclick=()=>{const t=addLavoro('');t.focus()};
 
 /* da fare */
 function drawTodos(){
