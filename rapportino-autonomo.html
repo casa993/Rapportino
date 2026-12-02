@@ -86,6 +86,7 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 <select id="f-pers" style="margin:6px 0 10px"></select>
 <div class="row" style="margin-bottom:10px"><input id="f-newp" placeholder="Nuova persona" style="margin:0"><button id="addp" style="flex:0 0 auto">Aggiungi</button></div></div>
 <label>Indirizzo</label><input id="f-ind">
+<div id="ind-chips"></div>
 <label>Lavoro svolto</label><textarea id="f-lavoro" rows="2"></textarea>
 <button id="mic" class="mic" hidden style="width:100%;margin:-4px 0 14px">🎤 Detta il lavoro</button>
 <div id="lav-extra"></div>
@@ -105,7 +106,8 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 
 <section id="t-registro" hidden>
 <button id="newcl" class="p" style="width:100%;margin-bottom:10px">+ Aggiungi cliente</button>
-<div class="card" id="clform" hidden><label>Nome</label><input id="c-n"><label>Indirizzo</label><input id="c-i"><label>Telefono</label><input id="c-t" inputmode="tel">
+<div class="card" id="clform" hidden><label>Nome</label><input id="c-n"><label>Indirizzo</label><input id="c-i">
+<label>Altri indirizzi (uno per riga)</label><textarea id="c-ia" rows="2"></textarea><label>Telefono</label><input id="c-t" inputmode="tel">
 <label>Persone di riferimento (una per riga)</label><textarea id="c-p" rows="2"></textarea><div class="row"><button id="c-s" class="p">Salva cliente</button><button id="c-x">Annulla</button></div></div>
 <label>Mese</label>
 <div class="row"><input id="mese" type="month" aria-label="Mese"><button id="tutti" style="flex:0 0 auto;margin:4px 0 10px">Tutti i mesi</button></div>
@@ -136,6 +138,7 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 <h2 id="ptit">Nuovo preventivo</h2>
 <label>Cliente</label><input id="p-cl" autocomplete="off" placeholder="Es. Signora Maria"><div id="p-sug" class="card" hidden style="padding:4px;margin:-6px 0 10px"></div>
 <label>Indirizzo</label><input id="p-ind">
+<div id="p-ind-chips"></div>
 <div class="row"><div><label>Data</label><input id="p-data" type="date"></div><div><label>Valido (giorni)</label><input id="p-val" inputmode="numeric" value="30"></div></div>
 <label>Voci del preventivo</label>
 <div id="p-voci" style="margin-top:6px"></div>
@@ -163,7 +166,7 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 <div class="card" id="todos"></div>
 </section>
 
-<p class="mut" id="ver" style="text-align:center;margin:24px 0 0">Versione 29 nov 2026 · f</p>
+<p class="mut" id="ver" style="text-align:center;margin:24px 0 0">Versione 29 nov 2026 · g</p>
 </main>
 
 <script>
@@ -268,7 +271,7 @@ function showCl(n,list){
   let cc=S.clients.find(x=>x.nome===n);if(!cc){cc={id:uid(),nome:n,ind:'',tel:'',persone:[]};S.clients.push(cc)}
   if(cc){c.append(el('div',[cc.ind,cc.tel].filter(Boolean).join(' · ')||'Nessun indirizzo o telefono','mut'));
     const dx=el('button','Elimina cliente');dx.style.margin='8px 0';
-    dx.onclick=()=>{if(confirm('Eliminare il cliente dall’elenco? I rapportini restano.')){S.clients=S.clients.filter(x=>x!==cc);save();drawReg()}};c.dx=dx;persUI(c,cc)}
+    dx.onclick=()=>{if(confirm('Eliminare il cliente dall’elenco? I rapportini restano.')){S.clients=S.clients.filter(x=>x!==cc);save();drawReg()}};c.dx=dx;indUI(c,cc);persUI(c,cc)}
   const st=el('div',null,'stat');
   [['uscite',t.u],['ore',fmt(t.ore)],['km',fmt(t.km)]].concat(t.costo?[['€ materiali',fmt(t.costo)]]:[],list.some(r=>!r.fatt)?[['da fatturare',list.filter(r=>!r.fatt).length]]:[],list.some(r=>!r.pag)?[['da pagare',list.filter(r=>!r.pag).length]]:[]).forEach(([k,v])=>{const s=el('div');s.append(el('b',String(v)),el('span',k,'mut'));st.append(s)});
   c.append(st);
@@ -352,8 +355,8 @@ $('newcl').onclick=()=>{$('clform').hidden=!$('clform').hidden;if(!$('clform').h
 $('c-x').onclick=()=>{$('clform').hidden=true};
 $('c-s').onclick=()=>{const n=$('c-n').value.trim();if(!n){alert('Scrivi il nome del cliente.');return}
   if(S.clients.some(x=>x.nome.toLowerCase()===n.toLowerCase())){alert('Questo cliente esiste già.');return}
-  S.clients.push({id:uid(),nome:n,ind:$('c-i').value.trim(),tel:$('c-t').value.trim(),persone:lines($('c-p').value)});save();
-  ['c-n','c-i','c-t','c-p'].forEach(i=>$(i).value='');$('clform').hidden=true;$('mese').value='';drawReg(n)};
+  S.clients.push({id:uid(),nome:n,ind:$('c-i').value.trim(),tel:$('c-t').value.trim(),persone:lines($('c-p').value),indirizzi:[$('c-i').value.trim()].concat(lines($('c-ia').value)).filter(Boolean)});save();
+  ['c-n','c-i','c-ia','c-t','c-p'].forEach(i=>$(i).value='');$('clform').hidden=true;$('mese').value='';drawReg(n)};
 $('tutti').onclick=()=>{$('mese').value='';drawReg()};
 $('csv').onclick=async()=>{
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
@@ -410,6 +413,7 @@ async function makePdf(r){
 
 /* persone di riferimento */
 function drawPers(sel){
+  drawInd();
   const c=S.clients.find(x=>x.nome.toLowerCase()===$('f-cliente').value.trim().toLowerCase());
   const s=$('f-pers'),box=$('persbox'),cur=sel!==undefined?sel:s.value;
   s.textContent='';
@@ -521,7 +525,7 @@ function applyRs(mode){
     const ids=new Set(S.reports.map(r=>r.id));
     j.S.reports.forEach(r=>{if(!ids.has(r.id)){S.reports.push(r);if(j.FO&&j.FO[r.id])FO[r.id]=j.FO[r.id]}});
     j.S.clients.forEach(c=>{const x=S.clients.find(z=>z.nome.toLowerCase()===c.nome.toLowerCase());
-      if(!x)S.clients.push(c);else{x.persone=x.persone||[];(c.persone||[]).forEach(p=>{if(!x.persone.includes(p))x.persone.push(p)})}});
+      if(!x)S.clients.push(c);else{x.persone=x.persone||[];(c.persone||[]).forEach(p=>{if(!x.persone.includes(p))x.persone.push(p)});x.indirizzi=x.indirizzi||[];(c.indirizzi||[]).forEach(a=>{if(!x.indirizzi.includes(a))x.indirizzi.push(a)});if(!x.ind)x.ind=c.ind||''}});
     const ti=new Set(S.todos.map(t=>t.id));j.S.todos.forEach(t=>{if(!ti.has(t.id))S.todos.push(t)});
     S.quotes=S.quotes||[];const qi=new Set(S.quotes.map(t=>t.id));(j.S.quotes||[]).forEach(t=>{if(!qi.has(t.id))S.quotes.push(t)});
     if(!Object.keys(S.azienda||{}).length)S.azienda=j.S.azienda||{};
@@ -597,7 +601,7 @@ function openForm(q){
   $('p-cl').value=q?q.cliente:'';$('p-ind').value=q?q.ind:'';$('p-data').value=q?q.data:today();
   $('p-val').value=q?q.val:'30';$('p-iva').value=q?fmt(q.iva):'22';$('p-note').value=q?q.nota:'';
   pRows=q?q.voci.map(v=>({d:v.d,q:String(v.q).replace('.',','),p:String(v.p).replace('.',',')})):[{d:'',q:'1',p:''}];
-  fillNames();drawRows();$('pform').hidden=false;$('np').hidden=true;$('pform').scrollIntoView({behavior:'smooth'});
+  fillNames();drawRows();drawPInd();$('pform').hidden=false;$('np').hidden=true;$('pform').scrollIntoView({behavior:'smooth'});
 }
 function closeForm(){pEdit=null;$('pform').hidden=true;$('np').hidden=false}
 $('np').onclick=()=>openForm();
@@ -728,7 +732,7 @@ function dictateInto(inp,btn,onText){
       x.onclick=()=>{inp.value=n;const c=S.clients.find(z=>z.nome===n);
         if(c&&c.ind)$('p-ind').value=c.ind;
         else{const r=S.reports.find(z=>z.cliente===n&&z.ind);if(r&&!$('p-ind').value)$('p-ind').value=r.ind}
-        box.hidden=true;$('p-ind').focus()};
+        box.hidden=true;drawPInd();$('p-ind').focus()};
       box.append(x)});
     box.hidden=false};
   inp.oninput=draw;inp.onfocus=draw;inp.onblur=()=>setTimeout(()=>{box.hidden=true},200);
@@ -746,6 +750,54 @@ function addLavoro(txt){
 function lavoroValue(){return [$('f-lavoro').value].concat(LX.map(o=>o.t.value)).map(v=>v.trim()).filter(Boolean).join('\n')}
 function setLavoro(str){const parts=String(str||'').split('\n');$('f-lavoro').value=parts[0]||'';LX=[];$('lav-extra').textContent='';parts.slice(1).forEach(p=>addLavoro(p))}
 $('lav-add').onclick=()=>{const t=addLavoro('');t.focus()};
+
+/* più indirizzi per cliente */
+function clientAddrs(name){
+  const n=String(name||'').trim().toLowerCase(),out=[];
+  const add=x=>{x=String(x||'').trim();if(x&&!out.some(o=>o.toLowerCase()===x.toLowerCase()))out.push(x)};
+  const c=S.clients.find(z=>z.nome.toLowerCase()===n);
+  if(c){add(c.ind);(c.indirizzi||[]).forEach(add)}
+  S.reports.forEach(r=>{if(String(r.cliente).toLowerCase()===n)add(r.ind)});
+  return out;
+}
+function chipsFor(clId,indId,boxId){
+  const box=$(boxId),a=clientAddrs($(clId).value),inp=$(indId);
+  box.textContent='';
+  const cur=inp.value.trim().toLowerCase();
+  if(!a.length||(a.length===1&&cur))return;
+  box.append(el('div','Indirizzi di questo cliente:','mut'));
+  const w=el('div');w.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px';
+  a.forEach(x=>{const b=el('button',x);
+    b.style.cssText='padding:10px 14px;min-height:44px;text-align:left'+(x.toLowerCase()===cur?';background:var(--tint);border-color:var(--ac);color:var(--ac)':'');
+    b.onclick=()=>{inp.value=x;chipsFor(clId,indId,boxId)};w.append(b)});
+  box.append(w);
+}
+function drawInd(){chipsFor('f-cliente','f-ind','ind-chips')}
+function drawPInd(){chipsFor('p-cl','p-ind','p-ind-chips')}
+function indUI(c,cc){
+  const norm=()=>{const all=[];const add=x=>{x=String(x||'').trim();if(x&&!all.some(o=>o.toLowerCase()===x.toLowerCase()))all.push(x)};add(cc.ind);(cc.indirizzi||[]).forEach(add);cc.indirizzi=all;cc.ind=all[0]||''};
+  norm();
+  const box=el('div');box.style.margin='10px 0';box.append(el('div','INDIRIZZI','mut'));
+  const lst=el('div');
+  const draw=()=>{lst.textContent='';
+    if(!cc.indirizzi.length)lst.append(el('div','Nessun indirizzo salvato.','mut'));
+    cc.indirizzi.forEach((a,i)=>{
+      const r=el('div');r.style.cssText='display:flex;gap:8px;align-items:center;padding:4px 0';
+      const nm=el('span',a+(i===0?' (principale)':''));nm.style.flex='1';r.append(nm);
+      if(i>0){const m=el('button','\u2605');m.title='Rendi principale';m.style.padding='4px 12px';
+        m.onclick=()=>{cc.indirizzi.splice(i,1);cc.indirizzi.unshift(a);cc.ind=a;save();draw()};r.append(m)}
+      const x=el('button','\u2715');x.style.padding='4px 10px';
+      x.onclick=()=>{cc.indirizzi=cc.indirizzi.filter(z=>z!==a);cc.ind=cc.indirizzi[0]||'';save();draw()};
+      r.append(x);lst.append(r)})};
+  draw();
+  const row=el('div',null,'row'),inp=document.createElement('input');inp.placeholder='Aggiungi indirizzo';inp.style.margin='6px 0 0';
+  const b=el('button','Aggiungi');b.style.cssText='flex:0 0 auto;margin-top:6px';
+  b.onclick=()=>{const v=inp.value.trim();if(!v)return;if(!cc.indirizzi.some(z=>z.toLowerCase()===v.toLowerCase()))cc.indirizzi.push(v);if(!cc.ind)cc.ind=cc.indirizzi[0];save();inp.value='';draw()};
+  row.append(inp,b);box.append(lst,row);c.append(box);
+}
+$('f-ind').oninput=drawInd;$('p-ind').oninput=drawPInd;
+{const o=$('p-cl').onchange;$('p-cl').onchange=()=>{if(o)o();drawPInd()}}
+{const o2=$('p-cl').oninput;$('p-cl').oninput=()=>{if(o2)o2();drawPInd()}}
 
 /* da fare */
 function drawTodos(){
