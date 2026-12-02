@@ -115,6 +115,7 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;color:inherit;font-size:1rem"><input id="solopag" type="checkbox" style="width:auto;margin:0"> Solo lavori da pagare</label>
 <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;color:inherit;font-size:1rem"><input id="solopagati" type="checkbox" style="width:auto;margin:0"> Solo lavori pagati</label>
 <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;color:inherit;font-size:1rem"><input id="solofatt" type="checkbox" style="width:auto;margin:0"> Solo lavori fatturati</label>
+<label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;color:inherit;font-size:1rem"><input id="solomat" type="checkbox" style="width:auto;margin:0"> Vedo solo materiale</label>
 <div class="row"><input id="cerca" placeholder="Cerca un cliente"><button id="azcerca" style="flex:0 0 auto;margin:4px 0 10px">Azzera</button></div>
 <button id="matbtn" style="width:100%;margin-bottom:12px">🧱 Vedi solo materiali</button>
 <div id="matview" hidden>
@@ -171,7 +172,7 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 <div class="card" id="todos"></div>
 </section>
 
-<p class="mut" id="ver" style="text-align:center;margin:24px 0 0">Versione 29 nov 2026 · h</p>
+<p class="mut" id="ver" style="text-align:center;margin:24px 0 0">Versione 29 nov 2026 · i</p>
 </main>
 
 <script>
@@ -811,7 +812,7 @@ function matAgg(list){
   return Object.values(m).sort((a,b)=>a.n.localeCompare(b.n,'it'));
 }
 function drawMat(){
-  const on=MATMODE!==null;
+  const on=MATMODE!==null;$('solomat').checked=on;
   $('matview').hidden=!on;$('clienti').hidden=on;$('dett').hidden=on;
   $('matbtn').textContent=on?'\u2190 Torna ai clienti':'\ud83e\uddf1 Vedi solo materiali';
   if(!on)return;
@@ -844,6 +845,7 @@ function drawMat(){
 $('matbtn').onclick=()=>{MATMODE=MATMODE===null?'tot':null;drawMat()};
 $('mat-tot').onclick=()=>{MATMODE='tot';drawMat()};
 $('mat-cli').onclick=()=>{MATMODE='cli';drawMat()};
+$('solomat').onchange=()=>{MATMODE=$('solomat').checked?(MATMODE||'tot'):null;drawMat()};
 {const _d=drawReg;drawReg=function(sel){_d(sel);if(MATMODE!==null)drawMat()}}
 
 /* da fare */
