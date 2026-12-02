@@ -116,6 +116,11 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;color:inherit;font-size:1rem"><input id="solopagati" type="checkbox" style="width:auto;margin:0"> Solo lavori pagati</label>
 <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;color:inherit;font-size:1rem"><input id="solofatt" type="checkbox" style="width:auto;margin:0"> Solo lavori fatturati</label>
 <div class="row"><input id="cerca" placeholder="Cerca un cliente"><button id="azcerca" style="flex:0 0 auto;margin:4px 0 10px">Azzera</button></div>
+<button id="matbtn" style="width:100%;margin-bottom:12px">🧱 Vedi solo materiali</button>
+<div id="matview" hidden>
+<div class="row" style="margin-bottom:12px"><button id="mat-tot" class="p">Totali</button><button id="mat-cli">Per cliente</button></div>
+<div id="matout"></div>
+</div>
 <div id="clienti"></div>
 <div id="dett"></div>
 <button id="csv" style="width:100%;margin-top:8px">Esporta in Excel (CSV)</button>
@@ -166,7 +171,7 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 <div class="card" id="todos"></div>
 </section>
 
-<p class="mut" id="ver" style="text-align:center;margin:24px 0 0">Versione 29 nov 2026 · g</p>
+<p class="mut" id="ver" style="text-align:center;margin:24px 0 0">Versione 29 nov 2026 · h</p>
 </main>
 
 <script>
@@ -798,6 +803,48 @@ function indUI(c,cc){
 $('f-ind').oninput=drawInd;$('p-ind').oninput=drawPInd;
 {const o=$('p-cl').onchange;$('p-cl').onchange=()=>{if(o)o();drawPInd()}}
 {const o2=$('p-cl').oninput;$('p-cl').oninput=()=>{if(o2)o2();drawPInd()}}
+
+/* vista solo materiali: totali e per cliente */
+let MATMODE=null;
+function matAgg(list){
+  const m={};list.forEach(r=>(r.mat||[]).forEach(l=>{const p=parseMat(l),k=p.n.toLowerCase();m[k]=m[k]||{n:p.n,q:0};m[k].q+=p.q}));
+  return Object.values(m).sort((a,b)=>a.n.localeCompare(b.n,'it'));
+}
+function drawMat(){
+  const on=MATMODE!==null;
+  $('matview').hidden=!on;$('clienti').hidden=on;$('dett').hidden=on;
+  $('matbtn').textContent=on?'\u2190 Torna ai clienti':'\ud83e\uddf1 Vedi solo materiali';
+  if(!on)return;
+  $('mat-tot').className=MATMODE==='tot'?'p':'';$('mat-cli').className=MATMODE==='cli'?'p':'';
+  const L=fr(),out=$('matout'),mm=$('mese').value;out.textContent='';
+  const card=el('div',null,'card');
+  const costo=a=>a.reduce((s,r)=>s+(r.costo||0),0);
+  const lines=(arr,parent)=>{
+    if(!arr.length){parent.append(el('div','Nessun materiale.','mut'));return}
+    arr.forEach(x=>{const r=el('div',null,'kv');const q=el('b',fmt(x.q)+' \u00d7');q.style.flex='0 0 80px';r.append(q,el('span',x.n));parent.append(r)})};
+  const sub=el('div',(mm?'Mese: '+mm.slice(5)+'/'+mm.slice(0,4):'Tutti i mesi')+' \u00b7 '+L.length+(L.length===1?' lavoro':' lavori'),'mut');
+  if(MATMODE==='tot'){
+    card.append(el('h2','Materiali totali'),sub);
+    const c=costo(L);if(c)card.append(el('div','Costo materiali: '+fmt(c)+' \u20ac','mut'));
+    const w=el('div');w.style.marginTop='10px';lines(matAgg(L),w);card.append(w);
+  }else{
+    card.append(el('h2','Materiali per cliente'),sub);
+    const g={};L.forEach(r=>{(g[r.cliente]=g[r.cliente]||[]).push(r)});
+    const names=Object.keys(g).sort((a,b)=>a.localeCompare(b,'it'));
+    if(!names.length)card.append(el('div','Nessun lavoro.','mut'));
+    names.forEach(n=>{
+      const a=matAgg(g[n]),c=costo(g[n]);
+      const w=el('div');w.style.cssText='border-top:1px solid var(--bd);margin-top:12px;padding-top:12px';
+      w.append(el('b',n));
+      if(c)w.append(el('div','Costo materiali: '+fmt(c)+' \u20ac','mut'));
+      const l=el('div');l.style.marginTop='6px';lines(a,l);w.append(l);card.append(w)});
+  }
+  out.append(card);
+}
+$('matbtn').onclick=()=>{MATMODE=MATMODE===null?'tot':null;drawMat()};
+$('mat-tot').onclick=()=>{MATMODE='tot';drawMat()};
+$('mat-cli').onclick=()=>{MATMODE='cli';drawMat()};
+{const _d=drawReg;drawReg=function(sel){_d(sel);if(MATMODE!==null)drawMat()}}
 
 /* da fare */
 function drawTodos(){
