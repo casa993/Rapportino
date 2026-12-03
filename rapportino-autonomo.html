@@ -172,7 +172,7 @@ input[type=date],input[type=month]{display:block;min-width:0;max-width:100%;-web
 <div class="card" id="todos"></div>
 </section>
 
-<p class="mut" id="ver" style="text-align:center;margin:24px 0 0">Versione 29 nov 2026 · i</p>
+<p class="mut" id="ver" style="text-align:center;margin:24px 0 0">Versione 29 nov 2026 · l</p>
 </main>
 
 <script>
@@ -588,7 +588,9 @@ function drawRows(){
   const box=$('p-voci');box.textContent='';DI=[];
   pRows.forEach((r,i)=>{
     const w=el('div');w.style.cssText='border:1.5px solid var(--bd);border-radius:14px;padding:10px;margin-bottom:10px';
-    const d=document.createElement('input');d.placeholder='Descrizione (es. Verniciatura salotto)';d.value=r.d;d.style.margin='0';d.oninput=()=>{r.d=d.value};DI[i]=d;
+    const d=document.createElement('textarea');d.rows=2;d.placeholder='Descrizione (es. Verniciatura salotto)';d.value=r.d;d.style.cssText='margin:0;min-height:56px;resize:none;overflow:hidden';
+    const grow=()=>{d.style.height='auto';d.style.height=Math.max(56,d.scrollHeight)+'px'};
+    d.oninput=()=>{r.d=d.value;grow()};DI[i]=d;setTimeout(grow,0);
     const row=el('div',null,'row');
     const q=document.createElement('input');q.placeholder='Quantit\u00e0';q.inputMode='decimal';q.value=r.q;q.style.margin='0';q.oninput=()=>{r.q=q.value;showTot()};
     const p=document.createElement('input');p.placeholder='Prezzo \u20ac';p.inputMode='decimal';p.value=r.p;p.style.margin='0';p.oninput=()=>{r.p=p.value;showTot()};
